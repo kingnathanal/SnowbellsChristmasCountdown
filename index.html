@@ -11,7 +11,14 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#102450;color:#fffae8;font: bold 17px ui-rounded,"Trebuchet MS",sans-serif;text-align:center}
-main{height:100svh;min-height:580px;position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#091941,#213c7c 36%,#827fc1 63%,#ffc4bb 78%);user-select:none}
+/* The canvas reaches the edges. Only interactive content is inset. */
+:root{
+  --side:max(var(--app-side,0px),env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+  --bottom:max(var(--app-bottom,0px),env(safe-area-inset-bottom,0px));
+}
+#safeScene{position:absolute;inset:0 var(--side) var(--bottom);pointer-events:none}
+#safeScene .art,#safeScene #studio{pointer-events:auto}
+main{height:100svh;height:100dvh;min-height:580px;position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(#091941,#213c7c 36%,#827fc1 63%,#ffc4bb 78%);user-select:none}
 canvas,.scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #field{pointer-events:auto;touch-action:none;cursor:crosshair}
 button,input{font:inherit;border:none;border-radius:40px;padding:12px 18px}
@@ -39,7 +46,7 @@ button span{font-size:1.25em;vertical-align:middle}
 .art svg{display:block;width:100%;overflow:visible}
 #tree #ornaments>circle{filter:drop-shadow(0 0 5px #fff99b)}
 #tree.off #ornaments>circle,#tree.off polygon{filter:none!important;fill:#416373}
-footer{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));width:100%;color:#244671;flex-wrap:wrap;pointer-events:none}
+footer{position:absolute;bottom:3%;width:100%;color:#244671;flex-wrap:wrap;pointer-events:none}
 #hint{width:100%;font-size:16px}
 footer button{background:white;box-shadow:0 4px #a5c9e8}
 dialog{width:min(90vw,420px);color:#203865;border:0;border-radius:30px;background:#fff9e9;padding:30px 22px;box-shadow:0 16px 60px #10183380}
@@ -78,7 +85,7 @@ main{min-height:320px}
 #hero{top:14%}
 h1{font-size:8vh;margin:1vh 0}
 b{font-size:7vh;margin-bottom:6px}
-.art,#tree{width:23vw;bottom:20%}
+.art,#tree{width:23%;bottom:20%}
 nav{margin-top:1.5vh}
 button{padding:8px;font-size:13px}
 footer{gap:5px;bottom:3%}
@@ -114,7 +121,7 @@ footer:not(.snowMenu) #hint{display:none}
 @media(max-height:540px) and (orientation:landscape){
 footer:not(.snowMenu){display:flex;padding:0;gap:6px}
 footer:not(.snowMenu) #hint{display:none}
-.art,#tree{bottom:18%;width:22vw}
+.art,#tree{bottom:18%;width:22%}
 #studio{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:46px 10px 10px}
 #stage{grid-column:1;grid-row:1/3}
 #studio header{align-self:end}
@@ -171,7 +178,7 @@ footer:not(.snowMenu) #hint{display:none}
 #surprise span{display:block;width:max-content;background:#fff9e8;padding:8px 14px;border-radius:30px;font-size:clamp(13px,1.9svh,19px);white-space:nowrap;position:relative;left:50%;transform:translateX(-50%)}
 #globe,.opened #boxBase,.opened #boxLid{display:none}
 .opened #globe{display:inline}
-#morningControls{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));width:100%;display:flex;gap:10px;justify-content:center}
+#morningControls{position:absolute;bottom:calc(4% + var(--bottom));width:100%;display:flex;gap:10px;justify-content:center}
 #morningControls button{min-height:44px}
 #glitter circle{fill:white;animation:flurry 2.4s linear infinite}
 @keyframes flurry{0%{opacity:0;transform:translateY(-20px)}30%,70%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
@@ -203,13 +210,20 @@ footer:not(.snowMenu) #hint{display:none}
 #salute{top:33%}
 #surprise{top:51%;width:19svh}
 #surprise span{padding:3px 8px;font-size:12px}
-#morningControls{bottom:2%}
+#morningControls{bottom:calc(2% + var(--bottom))}
 #morningControls button{min-height:38px}
+}
+@media(max-height:400px) and (orientation:landscape){
+  #hero{top:14%}
+  h1{font-size:7.2svh}
+  #clock div{font-size:11px}
+  #surprise{top:49%;width:16svh}
 }
 </style>
 <main>
 <canvas id="sky"></canvas>
 <canvas id="field" aria-label="Draw in the snow"></canvas>
+<div id="safeScene">
 <div id="wire"></div>
 <section id="hero">
 <button id="hello" aria-haspopup="dialog" title="Switch players or change name"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="6" r="4"/><path d="M2 19a8 7 0 0 1 16 0"/></svg><span id="helloText">Welcome to the North Pole!</span> ▾</button>
@@ -274,6 +288,7 @@ footer:not(.snowMenu) #hint{display:none}
 <button id="decorate">🎄 Decorate</button><button id="play" class="red">☃️ Snow play</button><button id="santa">🎅 Call Santa</button><button id="wishes">🎁 Wishes</button>
 <button hidden id="mode">✎ Draw</button><button hidden id="clear">Clear</button><button hidden id="snow">❄ Snow</button>
 </footer>
+</div>
 </main>
 <dialog id="popup"><h2></h2><p></p><section hidden>
 <form><input maxlength="100" placeholder="My wish…" aria-label="My wish" required><button class="red">Add</button></form><ul></ul><small>Saved on this device</small><br><br></section>
