@@ -19,7 +19,7 @@ struct SnowbellsApp: App {
 struct ChristmasScene: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         private let bells = BellAudio()
-        func attachAudio(to view: WKWebView) { bells.view = view }
+        @MainActor func attachAudio(to view: WKWebView) { bells.view = view }
 
         func userContentController(_ controller: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
@@ -73,7 +73,9 @@ struct ChristmasScene: UIViewRepresentable {
 
 // Keep the web page in charge of musical timing. Render the notes locally so
 // iOS can manage Silent Mode without depending on WebKit's audio context.
-private final class BellAudio: NSObject {
+// Queue confinement protects all mutable audio state. The web view is
+// isolated separately by the main actor and never touched from audioQueue.
+private final class BellAudio: NSObject, @unchecked Sendable {
     // Serialize engine lifecycle, buffers and playback. Never wait for the
     // audio session from WebKit's main-thread message handler.
     private let audioQueue = DispatchQueue(label: "dev.williambritton.snowbells.audio",
@@ -84,7 +86,7 @@ private final class BellAudio: NSObject {
     private var buffers: [Int: AVAudioPCMBuffer] = [:]
     private let pitches: [Double] = [523, 587, 659, 698, 784, 880, 988, 1047]
     private var interrupted = false
-    weak var view: WKWebView?
+    @MainActor weak var view: WKWebView?
 
     override init() {
         super.init()
@@ -152,6 +154,7 @@ private final class BellAudio: NSObject {
     }
 
     private func sound(_ pitch: Int, music: Bool) -> AVAudioPCMBuffer? {
+        dispatchPrecondition(condition: .onQueue(audioQueue))
         let key = pitch + (music ? pitches.count : 0)
         if let cached = buffers[key] { return cached }
         let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
