@@ -675,7 +675,7 @@ $('santa').onclick=()=>{
 $('done').onclick=()=>popup.close();
 let wishes=[];
 function render(save=false){
-  if(save)saveFamily();
+  if(save)saveField('wishes',wishes);
   const ul=form.nextElementSibling;ul.replaceChildren();
   wishes.forEach((w,i)=>{
     const li=document.createElement('li'),btn=document.createElement('button');
@@ -760,7 +760,7 @@ function treeHint(){
   $('treeTip').textContent=!storageOK?'This tree is only saved for this visit.':painting?'Tap a decoration to change its color.':picks.every(n=>n>=0)?'You filled the tree! ✨':'Drag a decoration or tap a circle.';
 }
 function keepTree(){
-  saveFamily();drawTree();
+  saveField('tree',picks);drawTree();
 }
 function rememberTree(){
   historyTree.push(picks.slice());
@@ -847,7 +847,7 @@ function editTree(open){
 $('decorate').onclick=()=>editTree(true);
 $('finishTree').onclick=()=>editTree(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('studio').hidden)editTree(false)});
-// Keep each player's name, tree and wishes together. Import the original saves once.
+// Read the original saves for players who have not edited those fields yet.
 const familyKey='snowbells.profiles.v1';
 function readLocal(key){
   try{return JSON.parse(localStorage.getItem(key))}catch{return null}
@@ -858,34 +858,79 @@ function player(name='',tree=null,list=[]){
   return {name,tree:valid?tree:slots.map(()=>-1),
     wishes:Array.isArray(list)?list.filter(w=>typeof w==='string'):[]};
 }
+// The v1 array remains a read-only migration source. Its positions are stable
+// because new profiles live in independent records and never append to v1.
+const playerPrefix='snowbells.player.v2.',activeKey='snowbells.active.v2';
+const playerKey=(id,field)=>playerPrefix+id+'.'+field;
 function loadFamily(){
   const saved=readLocal(familyKey);
-  if(Array.isArray(saved?.players)&&Number.isInteger(saved.active)&&saved.players[saved.active]&&
-     saved.players.every(p=>typeof p?.name==='string')){
-    return {active:saved.active,players:saved.players.map(p=>player(p.name,p.tree,p.wishes)),started:true};
-  }
-  return {active:0,players:[player('',readLocal('snowbells.tree.v1'),readLocal('xmasWishes'))],started:false};
+  const legacy=Array.isArray(saved?.players)&&saved.players.length>0&&
+    saved.players.every(p=>typeof p?.name==='string');
+  const base=legacy?saved.players:[player('',readLocal('snowbells.tree.v1'),readLocal('xmasWishes'))];
+  const records=new Map(base.map((p,i)=>['legacy-'+i,p]));
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(!key?.startsWith(playerPrefix)||!key.endsWith('.name'))continue;
+      const id=key.slice(playerPrefix.length,-5);
+      if(!records.has(id)&&typeof readLocal(key)==='string')records.set(id,{});
+    }
+  }catch{ /* Storage can be unavailable in private browsing. */ }
+  const players=Array.from(records,([id,p])=>{
+    const field=k=>readLocal(playerKey(id,k))??p[k];
+    const name=field('name');
+    return {id,...player(typeof name==='string'?name:'',field('tree'),field('wishes'))};
+  });
+  const activeId=readLocal(activeKey);
+  const index=players.findIndex(p=>p.id===activeId);
+  const previous=legacy&&Number.isInteger(saved.active)&&base[saved.active]?saved.active:0;
+  return {active:index>=0?index:previous,players,started:legacy||index>=0};
 }
 const family=loadFamily();
 function current(){return family.players[family.active]}
-function saveFamily(){
-  current().tree=picks;
-  current().wishes=wishes;
-  try{localStorage.setItem(familyKey,JSON.stringify(family));storageOK=true}
+function writeValue(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value))}
   catch{storageOK=false}
   $('saveWarning').hidden=storageOK;
   popup.querySelector('small').textContent=storageOK?'Saved on this device':'Only saved for this visit';
 }
+function saveField(field,value){
+  current()[field]=value;
+  writeValue(playerKey(current().id,field),value);
+}
+function greet(){
+  $('helloText').textContent=current().name?'Hi, '+current().name+'!':'Welcome to the North Pole!';
+}
+function syncPlayers(){
+  if(!storageOK)return;
+  const fresh=loadFamily();
+  // Keep this tab on its own player, even if a sibling switches elsewhere.
+  const index=fresh.players.findIndex(p=>p.id===current().id);
+  if(index<0)return;
+  family.players=fresh.players;family.active=index;
+  if(!family.started&&fresh.started&&mode==='welcome'){
+    family.started=true;family.active=fresh.active;profiles.close();
+  }
+  if(current().tree.some((n,i)=>n!==picks[i]))historyTree.length=0;
+  picks=current().tree;wishes=current().wishes;
+  greet();drawTree();render();
+  if(profiles.open&&mode==='menu')showProfiles('menu');
+}
+function onPlayerStorage(event){
+  if(event.key?.startsWith(playerPrefix)||event.key===familyKey||
+    (event.key===activeKey&&!family.started))syncPlayers();
+}
 const profiles=$('profiles'),nickname=$('nickname');
 let mode='welcome';
-function activate(index){
+function activate(index,remember=true){
   family.active=index;
   family.started=true;
   picks=current().tree;wishes=current().wishes;
   historyTree.length=0;input.value='';message=0;
   colorIndex=0;updatePalette();selectToy(0);
-  $('helloText').textContent=current().name?'Hi, '+current().name+'!':'Welcome to the North Pole!';
-  saveFamily();drawTree();render();reset();draw();
+  greet();
+  if(remember)writeValue(activeKey,current().id);
+  drawTree();render();reset();draw();
   profiles.close();
 }
 function showProfiles(next){
@@ -920,10 +965,12 @@ $('profileForm').onsubmit=e=>{
     nickname.focus();return;
   }
   if(mode==='add'){
-    family.players.push(player(name));
+    const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('');
+    family.players.push({id,...player(name)});
+    writeValue(playerKey(id,'name'),name);
     activate(family.players.length-1);
   }else{
-    current().name=name;activate(family.active);
+    saveField('name',name);activate(family.active);
   }
 };
 $('newPlayer').onclick=()=>showProfiles('add');
@@ -1069,7 +1116,9 @@ document.addEventListener('visibilitychange',()=>{
 
 picks=current().tree;wishes=current().wishes;
 resize();
-if(family.started)activate(family.active);
+window.addEventListener('storage',onPlayerStorage);
+window.addEventListener('pageshow',event=>{if(event.persisted)syncPlayers()});
+if(family.started)activate(family.active,false);
 else{
   updatePalette();selectToy(0);drawTree();showProfiles('welcome');
 }
