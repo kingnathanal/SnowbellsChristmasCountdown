@@ -98,13 +98,25 @@ struct ChristmasScene: UIViewRepresentable {
 
 // Keep the web page in charge of musical timing. Render the notes locally so
 // iOS can manage Silent Mode without depending on WebKit's audio context.
-// Queue confinement protects all mutable audio state. The web view is
+// Queue confinement protects the engine and buffers. The web view is
 // isolated separately by the main actor and never touched from audioQueue.
 private final class BellAudio: NSObject, @unchecked Sendable {
     // Serialize engine lifecycle, buffers and playback. Never wait for the
     // audio session from WebKit's main-thread message handler.
     private let audioQueue = DispatchQueue(label: "dev.williambritton.snowbells.audio",
                                            qos: .userInitiated)
+    // Cancel stale notes immediately, even while setActive is blocking the
+    // audio queue. Never hold this lock across audio or UIKit calls.
+    private let lifecycleLock = NSLock()
+    private var generation: UInt = 0
+    private var inactive = false
+
+    private func ticket() -> UInt? {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        return inactive ? nil : generation
+    }
+
     private let session = AVAudioSession.sharedInstance()
     private var engine: AVAudioEngine?
     private var voices: [AVAudioPlayerNode] = []
@@ -116,30 +128,32 @@ private final class BellAudio: NSObject, @unchecked Sendable {
     override init() {
         super.init()
         let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(reset), name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(resigning), name: UIApplication.willResignActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: session)
         center.addObserver(self, selector: #selector(interruption), name: AVAudioSession.interruptionNotification, object: session)
         center.addObserver(self, selector: #selector(reset), name: AVAudioSession.mediaServicesWereResetNotification, object: session)
     }
 
-    @objc private func reset() {
-        audioQueue.async { [weak self] in self?.discardEngine() }
-    }
-
-    @objc private func becameActive() {
+    private func invalidate(inactive: Bool? = nil, interrupted: Bool? = nil) {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
+        generation &+= 1
+        if let inactive { self.inactive = inactive }
+        // Enqueue cleanup before the new generation can submit notes.
         audioQueue.async { [weak self] in
-            self?.interrupted = false
+            if let interrupted { self?.interrupted = interrupted }
             self?.discardEngine()
         }
     }
+
+    @objc private func reset() { invalidate() }
+    @objc private func resigning() { invalidate(inactive: true) }
+    @objc private func becameActive() { invalidate(inactive: false, interrupted: false) }
 
     @objc private func interruption(_ note: Notification) {
         guard let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
-        audioQueue.async { [weak self] in
-            self?.interrupted = value == AVAudioSession.InterruptionType.began.rawValue
-            self?.discardEngine()
-        }
+        invalidate(interrupted: value == AVAudioSession.InterruptionType.began.rawValue)
     }
 
     @objc private func routeChanged(_ note: Notification) {
@@ -161,11 +175,12 @@ private final class BellAudio: NSObject, @unchecked Sendable {
         engine = nil
     }
 
-    private func start() throws {
+    private func start(for request: UInt) throws {
         dispatchPrecondition(condition: .onQueue(audioQueue))
         // Activate lazily on the next note after Control Center or a route change.
         if session.category != .ambient { try session.setCategory(.ambient) }
         try session.setActive(true)
+        guard ticket() == request else { return }
         let next = AVAudioEngine()
         let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
         let nodes = (0..<8).map { _ in AVAudioPlayerNode() }
@@ -203,27 +218,27 @@ private final class BellAudio: NSObject, @unchecked Sendable {
 
     @MainActor
     func play(_ pitch: Int, music: Bool) {
-        guard UIApplication.shared.applicationState == .active else { return }
+        guard UIApplication.shared.applicationState == .active, let request = ticket() else { return }
         audioQueue.async { [weak self] in
-            self?.playOnAudioQueue(pitch, music: music)
+            self?.playOnAudioQueue(pitch, music: music, request: request)
         }
     }
 
-    private func playOnAudioQueue(_ pitch: Int, music: Bool) {
+    private func playOnAudioQueue(_ pitch: Int, music: Bool, request: UInt) {
         dispatchPrecondition(condition: .onQueue(audioQueue))
-        guard pitches.indices.contains(pitch), !interrupted else { return }
+        guard pitches.indices.contains(pitch), !interrupted, ticket() == request else { return }
         do {
             if engine?.isRunning != true {
                 discardEngine()
-                try start()
+                try start(for: request)
             }
-            guard let buffer = sound(pitch, music: music) else { return }
+            guard ticket() == request, let buffer = sound(pitch, music: music) else { return }
             // Rotate through eight overlapping notes without accumulating nodes.
             let node = voices.removeFirst()
             voices.append(node)
             node.stop()
             node.scheduleBuffer(buffer)
-            if engine?.isRunning == true { node.play() }
+            if engine?.isRunning == true, ticket() == request { node.play() }
         } catch {
             discardEngine()
             NSLog("Snowbells audio will retry on the next note: %@", error.localizedDescription)
