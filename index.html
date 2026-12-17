@@ -408,12 +408,17 @@ $('ornaments').innerHTML=[[158,113],[123,148],[188,153],[155,188],[101,217],[202
 let audio,bus,loop,step=0,lit=true;
 const notes=[523,587,659,698,784,880,988,1047];
 function tone(n,d=.7,music=false){
+  if(document.hidden)return;
+  if(nativeApp && window.snowbellsNativeAudio){
+    nativeApp.postMessage({pitch:n%notes.length,music});
+    return;
+  }
   const Audio=window.AudioContext||window.webkitAudioContext;
   if(!Audio)return;
-  if(!audio){
+  if(!audio||audio.state==="closed"){
     audio=new Audio();bus=audio.createGain();bus.connect(audio.destination);
   }
-  if(audio.state==='suspended')audio.resume();
+  if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
   const t=audio.currentTime;
   for(const k of [1,2,3.01]){
     const o=audio.createOscillator(),g=audio.createGain();
@@ -1105,6 +1110,11 @@ function endShow(){
   if(!wasLit)toggle();
   if(wasPlaying&&!document.hidden)$('music').click();
 }
+window.addEventListener('snowbells-disconnect',()=>{
+  if(loop)$('music').click();
+  if(musicTimer)setCarol(false);
+  wasPlaying=false;
+});
 $('again').onclick=replayShow;
 $('goHome').onclick=endShow;
 $('musicJoy').onclick=()=>setCarol(!musicTimer);
