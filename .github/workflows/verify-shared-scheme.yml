@@ -1,0 +1,22 @@
+name: Verify Snowbells shared scheme
+on:
+  push:
+    branches: [ios/verify-snowbells-55d0adc]
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check shared scheme and unsigned device archive
+        run: |
+          test -f iOS/Snowbells.xcodeproj/xcshareddata/xcschemes/Snowbells.xcscheme
+          xcodebuild -project iOS/Snowbells.xcodeproj -scheme Snowbells -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Snowbells.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+          app="$RUNNER_TEMP/Snowbells.xcarchive/Products/Applications/Snowbells.app"
+          test -x "$app/Snowbells"
+          cmp index.html "$app/index.html"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = dev.williambritton.snowbells
