@@ -1,0 +1,18 @@
+# Snowbells for iPhone and iPad
+
+Open Snowbells.xcodeproj in Xcode on a Mac. Keep the parent directory intact. The target copies the same index.html used by the website into the app at build time. No package installation or web server is needed.
+
+1. Select the Snowbells scheme and an iPhone simulator. Run with Command-R.
+2. For a device, select the Snowbells target, open Signing & Capabilities and select your own team. Change the bundle identifier if needed.
+3. Select the connected device and run. A signed App Store or TestFlight release is separate from running locally.
+
+## Checks
+
+- Launch in airplane mode. Confirm the greeting, clock, reindeer and lights appear.
+- Tap a bulb and finish a snowman on a supported iPhone to check the haptics. Test music, pause and backgrounding.
+- Use Draw, Clear and Back. Check the keyboard with Wishes. Close and reopen to check local storage. Safari and the app have separate wish lists.
+- After edits to index.html rebuild the app. For the web version, launch online once and let the service worker finish installing before testing offline.
+
+For an unsigned simulator build from this directory run
+
+    xcodebuild -project Snowbells.xcodeproj -scheme Snowbells -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

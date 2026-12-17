@@ -2,6 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#091941">
+<meta name="apple-mobile-web-app-title" content="Snowbells">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Christmas Countdown</title>
 <style>
 *{box-sizing:border-box}
@@ -39,7 +44,7 @@ footer{position:absolute;bottom:max(3%,env(safe-area-inset-bottom));width:100%;c
 footer button{background:white;box-shadow:0 4px #a5c9e8}
 dialog{width:min(90vw,420px);color:#203865;border:0;border-radius:30px;background:#fff9e9;padding:30px 22px;box-shadow:0 16px 60px #10183380}
 dialog::backdrop{background:#081a46aa}
-input{width:0;flex:1;border:2px solid #a8c3de}
+input{font-size:16px;width:0;flex:1;border:2px solid #a8c3de}
 ul{list-style:none;padding:0;max-height:32vh;overflow:auto}
 li{display:flex;justify-content:space-between;align-items:center;overflow-wrap:anywhere;text-align:left;padding:6px;border-bottom:1px dashed #aab}
 li button{box-shadow:none}
@@ -147,7 +152,15 @@ footer{gap:5px;bottom:3%}
 <script>
 'use strict';
 const $=id=>document.getElementById(id), main=document.querySelector('main');
-const named=location.hash.toLowerCase()==='#zuri';
+const nativeApp=window.webkit?.messageHandlers?.snowbells;
+const named=!!nativeApp || location.hash.toLowerCase()==='#zuri';
+if(location.protocol==='https:' && 'serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && loop) $('music').click();
+  if(!document.hidden) tick();
+});
 if(named) $('hello').textContent='✦  Hi, Zuri!  ✦';
 function tick(now=new Date()){
   const year=now.getFullYear(), today=now.getMonth()===11&&now.getDate()===25;
@@ -217,7 +230,7 @@ function garland(){
     btn.setAttribute('aria-label','Chime '+(i+1));
     btn.innerHTML='<i class="lamp" style="animation-delay:-'+(i%4)*.5+'s"></i>';
     if(!lit)btn.firstChild.style.filter='brightness(.45) saturate(.65)';
-    btn.onclick=()=>{if(!lit)toggle();tone(i);bounce(btn)};
+    btn.onclick=()=>{nativeApp?.postMessage('chime');if(!lit)toggle();tone(i);bounce(btn)};
     wire.append(btn);
   }
 }
@@ -339,7 +352,7 @@ function trace(e){
     if(roll.r>=36){
       people.push({x:Math.max(54,Math.min(W-54,x)),y:Math.max(102,Math.min(H-145,y)),r:36});
       if(people.length>25)people.shift();
-      roll.done=true;jingle();
+      roll.done=true;jingle();nativeApp?.postMessage('snowman');
       $('hint').textContent='A snowman! Roll another one!';
     }
   }
