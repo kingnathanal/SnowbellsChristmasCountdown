@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UIKit
+import AVFoundation
 
 @main
 struct SnowbellsApp: App {
@@ -17,9 +18,18 @@ struct SnowbellsApp: App {
 
 struct ChristmasScene: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        private let bells = BellAudio()
+        func attachAudio(to view: WKWebView) { bells.view = view }
+
         func userContentController(_ controller: WKUserContentController,
                                    didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame, let event = message.body as? String else { return }
+            guard message.frameInfo.isMainFrame else { return }
+            if let note = message.body as? [String: Any],
+               let pitch = note["pitch"] as? Int, let music = note["music"] as? Bool {
+                bells.play(pitch, music: music)
+                return
+            }
+            guard let event = message.body as? String else { return }
             switch event {
             case "snowman": UINotificationFeedbackGenerator().notificationOccurred(.success)
             case "chime": UISelectionFeedbackGenerator().selectionChanged()
@@ -42,7 +52,11 @@ struct ChristmasScene: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.userContentController.add(context.coordinator, name: "snowbells")
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.snowbellsNativeAudio = true",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
+        context.coordinator.attachAudio(to: view)
         view.navigationDelegate = context.coordinator
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.bounces = false
@@ -55,4 +69,122 @@ struct ChristmasScene: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+// Keep the web page in charge of musical timing. Render the notes locally so
+// iOS can manage Silent Mode without depending on WebKit's audio context.
+private final class BellAudio: NSObject {
+    private let session = AVAudioSession.sharedInstance()
+    private var engine: AVAudioEngine?
+    private var voices: [AVAudioPlayerNode] = []
+    private var buffers: [Int: AVAudioPCMBuffer] = [:]
+    private let pitches: [Double] = [523, 587, 659, 698, 784, 880, 988, 1047]
+    private var interrupted = false
+    weak var view: WKWebView?
+
+    override init() {
+        super.init()
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(reset), name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: session)
+        center.addObserver(self, selector: #selector(interruption), name: AVAudioSession.interruptionNotification, object: session)
+        center.addObserver(self, selector: #selector(reset), name: AVAudioSession.mediaServicesWereResetNotification, object: session)
+    }
+
+    @objc private func reset() {
+        DispatchQueue.main.async { [weak self] in self?.discardEngine() }
+    }
+
+    @objc private func becameActive() {
+        DispatchQueue.main.async { [weak self] in
+            self?.interrupted = false
+            self?.discardEngine()
+        }
+    }
+
+    @objc private func interruption(_ note: Notification) {
+        guard let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.interrupted = value == AVAudioSession.InterruptionType.began.rawValue
+            self?.discardEngine()
+        }
+    }
+
+    @objc private func routeChanged(_ note: Notification) {
+        guard let value = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              let reason = AVAudioSession.RouteChangeReason(rawValue: value),
+              reason == .oldDeviceUnavailable || reason == .newDeviceAvailable else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.discardEngine()
+            if reason == .oldDeviceUnavailable {
+                self?.view?.evaluateJavaScript("window.dispatchEvent(new Event('snowbells-disconnect'))", completionHandler: nil)
+            }
+        }
+    }
+
+    private func discardEngine() {
+        engine?.stop()
+        voices.removeAll()
+        engine = nil
+    }
+
+    private func start() throws {
+        // Activate lazily on the next note after Control Center or a route change.
+        if session.category != .ambient { try session.setCategory(.ambient) }
+        try session.setActive(true)
+        let next = AVAudioEngine()
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+        let nodes = (0..<8).map { _ in AVAudioPlayerNode() }
+        for node in nodes {
+            next.attach(node)
+            next.connect(node, to: next.mainMixerNode, format: format)
+        }
+        try next.start()
+        engine = next
+        voices = nodes
+    }
+
+    private func sound(_ pitch: Int, music: Bool) -> AVAudioPCMBuffer? {
+        let key = pitch + (music ? pitches.count : 0)
+        if let cached = buffers[key] { return cached }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+        let duration = music ? 0.85 : 0.7
+        let frames = AVAudioFrameCount(duration * format.sampleRate)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
+              let samples = buffer.floatChannelData?[0] else { return nil }
+        buffer.frameLength = frames
+        let omega = 2 * Double.pi * pitches[pitch]
+        for i in 0..<Int(frames) {
+            let t = Double(i) / format.sampleRate
+            let phase = omega * t
+            let decay = exp(-7 * t / duration)
+            let harmonics = sin(2 * phase) * 0.25 + sin(3.01 * phase) * 0.11 * decay
+            let envelope = min(1, t / 0.012) * decay
+            samples[i] = Float((sin(phase) + harmonics * decay) * envelope * (music ? 0.08 : 0.14))
+        }
+        buffers[key] = buffer
+        return buffer
+    }
+
+    func play(_ pitch: Int, music: Bool) {
+        guard pitches.indices.contains(pitch), !interrupted,
+              UIApplication.shared.applicationState == .active else { return }
+        do {
+            if engine?.isRunning != true {
+                discardEngine()
+                try start()
+            }
+            guard let buffer = sound(pitch, music: music) else { return }
+            // Rotate through eight overlapping notes without accumulating nodes.
+            let node = voices.removeFirst()
+            voices.append(node)
+            node.stop()
+            node.scheduleBuffer(buffer)
+            if engine?.isRunning == true { node.play() }
+        } catch {
+            discardEngine()
+            NSLog("Snowbells audio will retry on the next note: %@", error.localizedDescription)
+        }
+    }
 }
