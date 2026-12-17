@@ -6,6 +6,12 @@ permissions:
   contents: read
 jobs:
   screenshots:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [iPhone, iPad]
+    env:
+      DEVICE: ${{ matrix.model }}
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -16,6 +22,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Snowbells-Screenshots
+          name: Snowbells-${{ matrix.model }}
           path: screens/*.png
           retention-days: 7
