@@ -1,6 +1,6 @@
 # Snowbells
 
-[Christmas Countdown](https://zara.williambritton.dev/) runs as an installable website and an offline iPhone and iPad app. Players can decorate a tree, draw in snow, roll snowmen, play music, save wishes and preview Santa's Christmas morning flyby. Call Santa shows a pretend message with a chime.
+[Christmas Countdown](https://snowbells.williambritton.dev/) runs as an installable website and an offline iPhone and iPad app. Players can decorate a tree, draw in snow, roll snowmen, play music, save wishes and preview Santa's Christmas morning flyby. Call Santa shows a pretend message with a chime.
 
 ## Start here
 
@@ -12,7 +12,7 @@
 | Prepare a release or another app | [Store copy and repeatable release steps](iOS/AppStore.md) |
 | Plan a change | [Contributor instructions](AGENTS.md) |
 
-## Local checks
+## Repository\n\nUse [kingnathanal/SnowbellsChristmasCountdown](https://github.com/kingnathanal/SnowbellsChristmasCountdown) for pull requests, Azure deployment checks and Xcode Cloud. Check `git remote -v` in existing clones. If the origin still uses the previous name, update it while keeping your existing HTTPS or SSH transport.\n\n## Local checks
 
 Run these from the repository root with a current Node.js release and Python 3. No package installation is needed.
 
