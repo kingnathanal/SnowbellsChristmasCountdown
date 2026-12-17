@@ -2,7 +2,7 @@
   "name":"Christmas Countdown",
   "short_name":"Snowbells",
   "display":"standalone",
-  "start_url":"./#zuri",
+  "start_url":"./",
   "scope":"./",
   "background_color":"#091941",
   "theme_color":"#091941",
