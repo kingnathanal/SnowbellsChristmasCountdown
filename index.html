@@ -139,13 +139,32 @@ footer:not(.snowMenu) #hint{display:none}
 #tray button{width:41px}
 #studio aside{align-self:center}
 }
+#hello{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;max-width:94%;background:#122754aa;border:1px solid #ffffff50;padding:5px 14px;margin:-7px 0;min-height:36px;box-shadow:none;letter-spacing:1.2px}
+#helloText{font-size:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hello svg{width:17px;flex:none}
+#profiles{background:linear-gradient(#fffcf0,#fff3d7);padding:22px;max-height:92svh}
+.hat{font-size:44px}
+#profileTitle{font:900 29px Georgia,serif;margin:7px 0 16px;outline:none}
+#profileForm,#players,#profileList{display:grid;gap:12px}
+#profileForm input{width:100%;text-align:center}
+#profiles button{min-height:44px;overflow-wrap:anywhere}
+#players{max-height:30svh;overflow:auto;padding:5px}
+#players button{background:white}
+#profileError{font-size:14px;color:#9e1c37}
+#profileError:empty{display:none}
+#cancelProfile{background:transparent;box-shadow:none;margin:8px auto 0}
+#profiles small{display:block;color:#566680;font-size:13px}
+#saveWarning{position:fixed;bottom:0;width:100%;background:#84203d;padding:4px;font-size:13px}
+#popup h2{overflow-wrap:anywhere}
+@media(max-height:540px){.hat{display:none}#profiles{padding:12px}#profileTitle{font-size:22px;margin:0 0 8px}#hello{min-height:26px;padding:2px 8px}}
+@media(max-width:365px){#hello{font-size:12px;letter-spacing:.4px;padding:5px 9px;gap:4px}}
 </style>
 <main>
 <canvas id="sky"></canvas>
 <canvas id="field" aria-label="Draw in the snow"></canvas>
 <div id="wire"></div>
 <section id="hero">
-<div id="hello">✦ &nbsp; North Pole &nbsp; ✦</div>
+<button id="hello" aria-haspopup="dialog" title="Switch players or change name"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="6" r="4"/><path d="M2 19a8 7 0 0 1 16 0"/></svg><span id="helloText">Welcome to the North Pole!</span> ▾</button>
 <h1>Christmas <em>Countdown</em></h1>
 <div id="clock" role="timer"><div><b></b>Days</div><div><b></b>Hours</div><div><b></b>Minutes</div><div><b></b>Seconds</div></div>
 <nav>
@@ -211,11 +230,28 @@ footer:not(.snowMenu) #hint{display:none}
 <dialog id="popup"><h2></h2><p></p><section hidden>
 <form><input maxlength="100" placeholder="My wish…" aria-label="My wish" required><button class="red">Add</button></form><ul></ul><small>Saved on this device</small><br><br></section>
 <button id="done">Done</button></dialog>
+<dialog id="profiles" aria-labelledby="profileTitle">
+<div class="hat" aria-hidden="true">🎄</div>
+<h2 id="profileTitle" tabindex="-1"></h2>
+<form id="profileForm">
+<label for="nickname">What’s your name?</label>
+<input id="nickname" maxlength="20" placeholder="Your nickname" autocomplete="off" autocapitalize="words" required>
+<div id="profileError" role="alert"></div>
+<button id="startProfile" class="red">Let’s play!</button>
+</form>
+<div id="profileList" hidden>
+<div id="players"></div>
+<button id="newPlayer" class="red">＋ Add player</button>
+<button id="rename">Change my name</button>
+</div>
+<button id="cancelProfile">Skip for now</button>
+<small>Profiles, trees and wishes stay on this device.</small>
+</dialog>
+<div id="saveWarning" role="status" hidden>Storage unavailable. Changes last for this visit.</div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), main=document.querySelector('main');
 const nativeApp=window.webkit?.messageHandlers?.snowbells;
-const named=!!nativeApp || location.hash.toLowerCase()==='#zuri';
 if(location.protocol==='https:' && 'serviceWorker' in navigator){
   navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
@@ -223,7 +259,6 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden && loop) $('music').click();
   if(!document.hidden) tick();
 });
-if(named) $('hello').textContent='✦  Hi, Zuri!  ✦';
 function tick(now=new Date()){
   const year=now.getFullYear(), today=now.getMonth()===11&&now.getDate()===25;
   const goal=new Date(year+(now.getMonth()===11&&now.getDate()>25?1:0),11,25);
@@ -341,17 +376,42 @@ function landscape(){
     sky.bezierCurveTo(W*.4,y+(i?-82:65),W*.65,y+(i?45:-88),W,y);sky.lineTo(W,H);sky.fill();
   }
 }
+// Only countdown doodles melt. Snow Play owns its canvas until cleared or exited.
+const snowHold=3000, snowFade=2000;
+let meltAt=0;
+function opacityAt(now){
+  if(!meltAt||now<meltAt)return 1;
+  if(reduced)return now<meltAt+snowFade?1:0;
+  return Math.max(0,1-(now-meltAt)/snowFade);
+}
 function reset(){
+  meltAt=0;
   pen.clearRect(0,0,W,H);people=[];roll=null;puffs=[];
 }
 function resize(){
+  const oldW=W,oldH=H;
+  // Preserve the drawing across device rotation and browser toolbar resizing.
+  let previous;
+  if(oldW&&(playing||meltAt||roll)){
+    previous=document.createElement('canvas');
+    previous.width=ink.width;previous.height=ink.height;
+    previous.getContext('2d').drawImage(ink,0,0);
+  }
   W=main.clientWidth;H=main.clientHeight;
   let scale=Math.min(devicePixelRatio,2);
   for(const c of [sky,ctx,pen]){
     c.canvas.width=W*scale;c.canvas.height=H*scale;c.scale(scale,scale);
   }
   flakes=Array.from({length:Math.min(210,W/5)},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.8}));
-  reset();garland();landscape();draw();
+  if(previous){
+    pen.drawImage(previous,0,0,W,H);
+    for(const person of people){
+      person.x*=W/oldW;person.y*=H/oldH;
+    }
+    if(roll&&!playing)meltAt=performance.now()+snowHold;
+    roll=null;puffs=[];
+  }else reset();
+  garland();landscape();draw();
 }
 function snowman(x,y,r,complete){
   ctx.save();ctx.translate(x,y);ctx.scale(r/40,r/40);
@@ -380,7 +440,12 @@ function snowman(x,y,r,complete){
 }
 function draw(dt=0){
   ctx.clearRect(0,0,W,H);
-  ctx.drawImage(ink,0,0,W,H);
+  const alpha=opacityAt(performance.now());
+  if(alpha===0){
+    pen.clearRect(0,0,W,H);meltAt=0;
+  }else{
+    ctx.globalAlpha=alpha;ctx.drawImage(ink,0,0,W,H);ctx.globalAlpha=1;
+  }
   for(const p of people)snowman(p.x,p.y,p.r,true);
   if(roll&&!roll.done&&playing&&building)snowman(roll.x,roll.y,roll.r,false);
   if(falling)for(const f of flakes){
@@ -396,7 +461,7 @@ function draw(dt=0){
 let last=0;
 function frame(time){
   if(time-last>30){
-    if(falling||puffs.length)draw(Math.min(.06,(time-last)/1000));
+    if(falling||puffs.length||(meltAt&&time>=meltAt))draw(Math.min(.06,(time-last)/1000));
     last=time;
   }
   requestAnimationFrame(frame);
@@ -422,12 +487,22 @@ function trace(e){
 }
 field.onpointerdown=e=>{
   if(roll)return;
+  // Starting another stroke must not bring faded snow back to full brightness.
+  if(meltAt){
+    pen.save();pen.globalCompositeOperation='destination-in';
+    pen.globalAlpha=opacityAt(performance.now());
+    pen.fillStyle='#fff';pen.fillRect(0,0,W,H);pen.restore();meltAt=0;
+  }
   field.setPointerCapture(e.pointerId);
   roll={x:e.offsetX,y:e.offsetY,r:9,id:e.pointerId};
   trace(e);
 };
 field.onpointermove=trace;
-field.onlostpointercapture=e=>{if(roll?.id===e.pointerId){roll=null;draw()}};
+field.onlostpointercapture=e=>{if(roll?.id===e.pointerId){
+  roll=null;
+  if(!playing)meltAt=performance.now()+snowHold;
+  draw();
+}};
 $('play').onclick=function(){
   playing=!playing;main.classList.toggle('play',playing);
   building=true;$('mode').textContent='✎ Draw';
@@ -448,7 +523,7 @@ $('mode').onclick=function(){
 $('clear').onclick=()=>{reset();draw();instructions()};
 $('snow').setAttribute('aria-pressed',falling);
 $('snow').onclick=function(){falling=!falling;this.setAttribute('aria-pressed',falling);draw()};
-const popup=$('popup'),form=document.querySelector('form'),input=form.querySelector('input');
+const popup=$('popup'),form=popup.querySelector('form'),input=form.querySelector('input');
 function openBox(title,msg,list=false){
   popup.querySelector('h2').textContent=title;
   popup.querySelector('p').textContent=msg;
@@ -459,17 +534,12 @@ let message=0;
 $('santa').onclick=()=>{
   jingle();
   const replies=['The elves are wrapping presents. Can you make a snowman for us?','My reindeer love music. Can you play a tune on the lights?','The North Pole is covered in snow. Draw me a star!'];
-  openBox('🎅 Ho ho ho'+(named?', Zuri':'')+'!',replies[message++%replies.length]);
+  openBox('🎅 Ho ho ho'+(current().name?', '+current().name:'')+'!',replies[message++%replies.length]);
 };
 $('done').onclick=()=>popup.close();
 let wishes=[];
-try{
-  const saved=JSON.parse(localStorage.getItem('xmasWishes'));
-  if(Array.isArray(saved))wishes=saved.filter(w=>typeof w==='string');
-}catch{}
 function render(save=false){
-  if(save)try{localStorage.setItem('xmasWishes',JSON.stringify(wishes))}
-  catch{popup.querySelector('small').textContent='Only saved until this page closes'}
+  if(save)saveFamily();
   const ul=form.nextElementSibling;ul.replaceChildren();
   wishes.forEach((w,i)=>{
     const li=document.createElement('li'),btn=document.createElement('button');
@@ -528,12 +598,8 @@ paints.forEach(([name,fill],i)=>{
   };
   $('palette').append(b);
 });
-const treeKey='snowbells.tree.v1',historyTree=[];
+const historyTree=[];
 let picks=slots.map(()=>-1),selectedToy=0,dragToy=null,storageOK=true;
-try{
-  const data=JSON.parse(localStorage.getItem(treeKey));
-  if(Array.isArray(data)&&data.length===slots.length&&data.every(n=>Number.isInteger(n)&&n>=-1&&n<toys.length*paints.length))picks=data;
-}catch{storageOK=false}
 const scene=$('tree').querySelector('svg').cloneNode(true);
 scene.querySelector('#pine').id='editorPine';
 scene.querySelector('#tier').id='editorTier';
@@ -558,8 +624,7 @@ function treeHint(){
   $('treeTip').textContent=!storageOK?'This tree is only saved for this visit.':painting?'Tap a decoration to change its color.':picks.every(n=>n>=0)?'You filled the tree! ✨':'Drag a decoration or tap a circle.';
 }
 function keepTree(){
-  try{localStorage.setItem(treeKey,JSON.stringify(picks));storageOK=true}catch{storageOK=false}
-  drawTree();
+  saveFamily();drawTree();
 }
 function rememberTree(){
   historyTree.push(picks.slice());
@@ -646,7 +711,99 @@ function editTree(open){
 $('decorate').onclick=()=>editTree(true);
 $('finishTree').onclick=()=>editTree(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('studio').hidden)editTree(false)});
-updatePalette();selectToy(0);drawTree();
-
-resize();window.addEventListener('resize',()=>{if(main.clientWidth!==W||main.clientHeight!==H)resize()});requestAnimationFrame(frame);
+// Keep each player's name, tree and wishes together. Import the original saves once.
+const familyKey='snowbells.profiles.v1';
+function readLocal(key){
+  try{return JSON.parse(localStorage.getItem(key))}catch{return null}
+}
+function player(name='',tree=null,list=[]){
+  const valid=Array.isArray(tree)&&tree.length===slots.length&&
+    tree.every(n=>Number.isInteger(n)&&n>=-1&&n<toys.length*paints.length);
+  return {name,tree:valid?tree:slots.map(()=>-1),
+    wishes:Array.isArray(list)?list.filter(w=>typeof w==='string'):[]};
+}
+function loadFamily(){
+  const saved=readLocal(familyKey);
+  if(Array.isArray(saved?.players)&&Number.isInteger(saved.active)&&saved.players[saved.active]&&
+     saved.players.every(p=>typeof p?.name==='string')){
+    return {active:saved.active,players:saved.players.map(p=>player(p.name,p.tree,p.wishes)),started:true};
+  }
+  return {active:0,players:[player('',readLocal('snowbells.tree.v1'),readLocal('xmasWishes'))],started:false};
+}
+const family=loadFamily();
+function current(){return family.players[family.active]}
+function saveFamily(){
+  current().tree=picks;
+  current().wishes=wishes;
+  try{localStorage.setItem(familyKey,JSON.stringify(family));storageOK=true}
+  catch{storageOK=false}
+  $('saveWarning').hidden=storageOK;
+  popup.querySelector('small').textContent=storageOK?'Saved on this device':'Only saved for this visit';
+}
+const profiles=$('profiles'),nickname=$('nickname');
+let mode='welcome';
+function activate(index){
+  family.active=index;
+  family.started=true;
+  picks=current().tree;wishes=current().wishes;
+  historyTree.length=0;input.value='';message=0;
+  colorIndex=0;updatePalette();selectToy(0);
+  $('helloText').textContent=current().name?'Hi, '+current().name+'!':'Welcome to the North Pole!';
+  saveFamily();drawTree();render();reset();draw();
+  profiles.close();
+}
+function showProfiles(next){
+  mode=next;
+  const welcome=mode==='welcome', menu=mode==='menu';
+  $('profileTitle').textContent={welcome:'Welcome to Snowbells!',menu:'Who’s playing?',add:'New player',rename:'Change name'}[mode];
+  $('profileList').hidden=!menu;
+  $('profileForm').hidden=menu;
+  $('profileError').textContent='';
+  $('cancelProfile').textContent=welcome?'Skip for now':menu?'Done':'Back';
+  $('startProfile').textContent=mode==='rename'?'Save name':'Let’s play!';
+  nickname.value=mode==='rename'?current().name:'';
+  if(menu){
+    $('players').replaceChildren();
+    family.players.forEach((p,i)=>{
+      const btn=document.createElement('button');
+      btn.textContent=(i===family.active?'✓  ':'')+(p.name||'Guest');
+      btn.onclick=()=>activate(i);
+      $('players').append(btn);
+    });
+  }
+  if(!profiles.open)profiles.showModal();
+  $('profileTitle').focus({preventScroll:true});
+}
+$('profileForm').onsubmit=e=>{
+  e.preventDefault();
+  const name=nickname.value.trim();
+  if(!name){nickname.focus();return}
+  if(name.toLowerCase()==='guest'||family.players.some((p,i)=>
+     (mode==='add'||i!==family.active)&&p.name.toLowerCase()===name.toLowerCase())){
+    $('profileError').textContent='That name is taken. Try another nickname.';
+    nickname.focus();return;
+  }
+  if(mode==='add'){
+    family.players.push(player(name));
+    activate(family.players.length-1);
+  }else{
+    current().name=name;activate(family.active);
+  }
+};
+$('newPlayer').onclick=()=>showProfiles('add');
+$('rename').onclick=()=>showProfiles('rename');
+$('hello').onclick=()=>showProfiles('menu');
+$('cancelProfile').onclick=()=>{
+  if(mode==='welcome')activate(0);
+  else if(mode==='menu')profiles.close();
+  else showProfiles('menu');
+};
+profiles.oncancel=e=>{e.preventDefault();$('cancelProfile').click()};
+picks=current().tree;wishes=current().wishes;
+resize();
+if(family.started)activate(family.active);
+else{
+  updatePalette();selectToy(0);drawTree();showProfiles('welcome');
+}
+window.addEventListener('resize',()=>{if(main.clientWidth!==W||main.clientHeight!==H)resize()});requestAnimationFrame(frame);
 </script></html>
