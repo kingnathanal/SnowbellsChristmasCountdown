@@ -16,3 +16,10 @@ Open Snowbells.xcodeproj in Xcode on a Mac. Keep the parent directory intact. Th
 For an unsigned simulator build from this directory run
 
     xcodebuild -project Snowbells.xcodeproj -scheme Snowbells -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+## Audio checks on a physical device
+
+- Start Music with Silent Mode on. Turn Silent Mode off in Control Center, return to Snowbells and tap Bells. Confirm sound returns without restarting. If Music paused, tap Music.
+- With Silent Mode on, check that tapping a light stays quiet. With it off, try a light immediately after unlocking and returning from another app.
+- Connect headphones and start a tune. Disconnect them and confirm playback pauses. Tap Music to resume on the current output.
+- Test the Christmas preview as well as the main screen. The native app uses an ambient audio session. Safari uses Web Audio.
