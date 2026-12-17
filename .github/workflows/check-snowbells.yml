@@ -1,0 +1,22 @@
+name: Snowbells simulator check
+on:
+  push:
+    branches: [ios/verify-snowbells-55d0adc]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify bundled countdown
+        run: |
+          set -eu
+          xcodebuild -project iOS/Snowbells.xcodeproj -scheme Snowbells -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/Snowbells.app"
+          test -x "$app/Snowbells"
+          cmp index.html "$app/index.html"
+          test -f "$app/Assets.car"
