@@ -158,6 +158,54 @@ footer:not(.snowMenu) #hint{display:none}
 #popup h2{overflow-wrap:anywhere}
 @media(max-height:540px){.hat{display:none}#profiles{padding:12px}#profileTitle{font-size:22px;margin:0 0 8px}#hello{min-height:26px;padding:2px 8px}}
 @media(max-width:365px){#hello{font-size:12px;letter-spacing:.4px;padding:5px 9px;gap:4px}}
+#previewJoy{background:#086751;color:white;box-shadow:0 4px #034439}
+.celebrating #hero,.celebrating footer{visibility:hidden}
+#morning{margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;border-radius:0;box-shadow:none;background:transparent;color:#fffae8;user-select:none;touch-action:manipulation}
+#morning::backdrop{background:linear-gradient(#07153600,#07153622 58%,transparent)}
+#sleigh{position:absolute;width:min(76vw,63svh);left:50%;top:18%;transform:translate(-50%,-50%);pointer-events:none}
+#sleigh svg,#surprise svg{width:100%;display:block;overflow:visible}
+#salute{position:absolute;top:31%;left:0;width:100%;text-shadow:0 3px 6px #19255e}
+#christmasTitle,#joyName{font:900 min(8.7vw,8.5svh)/1.14 Georgia,serif;letter-spacing:-.04em;margin:0}
+#joyName{color:#ffdf7b;font-style:italic;font-size:min(7vw,6.2svh);overflow-wrap:anywhere}
+#surprise{position:absolute;top:50%;left:50%;width:min(33vw,23svh);transform:translateX(-50%);padding:0;box-shadow:none;background:transparent;filter:drop-shadow(0 5px 8px #13285955)}
+#surprise span{display:block;width:max-content;background:#fff9e8;padding:8px 14px;border-radius:30px;font-size:clamp(13px,1.9svh,19px);white-space:nowrap;position:relative;left:50%;transform:translateX(-50%)}
+#globe,.opened #boxBase,.opened #boxLid{display:none}
+.opened #globe{display:inline}
+#morningControls{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));width:100%;display:flex;gap:10px;justify-content:center}
+#morningControls button{min-height:44px}
+#glitter circle{fill:white;animation:flurry 2.4s linear infinite}
+@keyframes flurry{0%{opacity:0;transform:translateY(-20px)}30%,70%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
+@keyframes pass{0%{left:-42%;transform:translate(-50%,-50%) rotate(-6deg)}38%{left:44%;transform:translate(-50%,-57%) rotate(-2deg)}62%{left:56%;transform:translate(-50%,-47%) rotate(2deg)}100%{left:143%;transform:translate(-50%,-70%) rotate(-7deg)}}
+@keyframes gallop{from{transform:rotate(-13deg)}to{transform:rotate(18deg)}}
+@keyframes buck{to{transform:translateY(-8px)}}
+@keyframes wave{to{transform:rotate(28deg)}}
+@keyframes shimmer{0%,100%{filter:none}45%{filter:brightness(1.5) drop-shadow(0 0 7px #fff390)}}
+@keyframes bob{to{transform:translateY(-5px) rotate(3deg)}}
+@media(prefers-reduced-motion:no-preference){
+#morning[open] #sleigh{animation:pass 9s linear infinite}
+.wave{transform-origin:92px 87px;animation:wave .42s ease-in-out infinite alternate}
+.gallopNear,.gallopFar{transform-origin:52px 87px;animation:gallop .39s ease-in-out infinite alternate}
+.gallopFar{animation-direction:alternate-reverse}
+.buck{animation:buck .39s ease-in-out infinite alternate}
+.lead{animation-delay:-.25s}
+.celebrating #ornaments>*,.celebrating #tree polygon{animation:shimmer 1.7s ease-in-out infinite;animation-delay:var(--delay,0s)}
+#morning[open] #surprise:not(.opened) svg{animation:bob .82s ease-in-out infinite alternate}
+}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+#morningControls button{padding:10px 13px}
+#sleigh{top:20%;width:min(85vw,60svh)}
+#salute{top:33%}
+#surprise{top:46%;width:min(31vw,17svh)}
+.celebrating .art,.celebrating #tree{width:min(32vw,19svh);bottom:12%}
+}
+@media(max-height:540px) and (orientation:landscape){
+#sleigh{top:21%;width:63svh}
+#salute{top:33%}
+#surprise{top:51%;width:19svh}
+#surprise span{padding:3px 8px;font-size:12px}
+#morningControls{bottom:2%}
+#morningControls button{min-height:38px}
+}
 </style>
 <main>
 <canvas id="sky"></canvas>
@@ -243,11 +291,98 @@ footer:not(.snowMenu) #hint{display:none}
 <div id="players"></div>
 <button id="newPlayer" class="red">＋ Add player</button>
 <button id="rename">Change my name</button>
+<button id="previewJoy">🛷 Preview Christmas morning</button>
 </div>
 <button id="cancelProfile">Skip for now</button>
 <small>Profiles, trees and wishes stay on this device.</small>
 </dialog>
 <div id="saveWarning" role="status" hidden>Storage unavailable. Changes last for this visit.</div>
+<dialog id="morning" aria-labelledby="christmasTitle joyName">
+<canvas id="sparks" aria-hidden="true"></canvas>
+<div id="sleigh" aria-hidden="true">
+<svg viewBox="0 0 540 180" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+  <linearGradient id="lacquer" x2="0" y2="1"><stop stop-color="#ff5258"/><stop offset="1" stop-color="#ab0c34"/></linearGradient>
+  <g id="deer">
+    <path d="M13 81Q-4 82 0 65Q11 67 17 75" fill="#fff0d4"/>
+    <g stroke="#753623" stroke-width="10" class="gallopFar">
+      <path d="M30 87L23 111 7 119M74 84L86 105 104 105"/>
+    </g>
+    <path d="M15 77Q31 67 59 71Q75 71 82 47L104 58Q94 84 78 96Q57 114 21 101Q3 94 15 77" fill="#cb723f"/>
+    <path d="M38 104Q80 102 86 64L99 66Q87 106 55 106" fill="#ffdaa0"/>
+    <g class="gallopNear">
+      <path d="M25 89L13 105 -6 102M68 91L92 96 108 84" stroke="#da8246" stroke-width="11"/>
+      <path d="M-7 102L-12 101M108 84L112 81" stroke="#48263a" stroke-width="10"/>
+    </g>
+    <path d="M75 64L96 75" stroke="#e4264b" stroke-width="9"/>
+    <circle cx="90" cy="78" r="6" fill="#ffda52"/>
+    <path d="M88 37Q63 24 65 6M71 23L54 18M80 32L82 11M99 33L99 7M100 20L111 10" stroke="#743820" stroke-width="6"/>
+    <path d="M85 39Q69 28 60 35Q67 51 82 50" fill="#efac70"/>
+    <ellipse cx="99" cy="48" rx="24" ry="22" fill="#e99752"/>
+    <ellipse cx="117" cy="55" rx="17" ry="13" fill="#ffdfae"/>
+    <circle cx="105" cy="44" r="5" fill="#392537"/><circle cx="106" cy="42" r="2" fill="white"/>
+    <path d="M111 59q6 6 12-1" stroke="#68312a" stroke-width="2"/>
+    <circle cx="130" cy="49" r="8" fill="currentColor"/><circle cx="128" cy="46" r="2.5" fill="white"/>
+  </g>
+</defs>
+<path d="M158 91Q231 139 319 90Q389 123 481 72" stroke="#ffda88" stroke-width="3"/>
+<g transform="translate(231 28)" color="#542934"><g class="buck"><use href="#deer"/></g></g>
+<g transform="translate(393 10)" color="#ff3048"><g class="buck lead"><use href="#deer"/></g></g>
+<g stroke="#ffcb48" stroke-width="6">
+  <path d="M48 137L43 157M144 137L150 157M18 159H175Q208 159 202 138Q197 128 191 138"/>
+</g>
+<path d="M32 111Q-6 71 51 54L42 34 81 39 66 54Q110 64 93 117" fill="#269e7a"/>
+<path d="M44 55L70 55" stroke="#ffca4d" stroke-width="7"/>
+<path d="M72 110Q77 64 115 65Q149 65 157 105" fill="url(#lacquer)"/>
+<path d="M140 83L168 92" stroke="#f32e40" stroke-width="19"/>
+<circle cx="170" cy="92" r="10" fill="#07594d"/>
+<g class="wave">
+  <path d="M92 87L66 64" stroke="#e9233a" stroke-width="18"/>
+  <path d="M69 68L60 58" stroke="#fff6e1" stroke-width="20"/>
+  <path d="M61 59L53 48M60 55L63 47" stroke="#118060" stroke-width="13"/>
+</g>
+<circle cx="115" cy="56" r="31" fill="#fffbec"/>
+<path d="M84 44Q89 1 59 25Q107-20 144 40" fill="url(#lacquer)"/>
+<circle cx="63" cy="23" r="10" fill="#fffbec"/>
+<rect x="92" y="31" width="52" height="45" rx="20" fill="#e9a477"/>
+<path d="M86 42Q109 30 144 40" stroke="#fff9e6" stroke-width="13"/>
+<path d="M87 54Q100 63 115 62Q134 65 149 54Q155 86 124 94Q91 88 87 54" fill="#fff9eb"/>
+<path d="M104 53q4-6 8 0M129 52q4-6 8 0" stroke="#53302e" stroke-width="2.6"/>
+<ellipse cx="122" cy="62" rx="8" ry="6" fill="#ef775d"/>
+<path d="M114 72q8 9 16-1" stroke="#af3737" stroke-width="3"/>
+<path d="M12 86Q51 88 74 103H163Q192 102 190 86Q204 139 160 144H63Q32 144 12 86" fill="url(#lacquer)" stroke="#ffcb48" stroke-width="5"/>
+<path d="M50 112Q98 142 166 117" stroke="#ffac4b" stroke-width="3"/>
+<path d="M108 104l5 12 13 2-10 8 3 13-11-7-11 7 3-13-10-8 13-2Z" fill="#fff190"/>
+</svg></div>
+<div id="salute">
+<h2 id="christmasTitle">Merry Christmas!</h2>
+<div id="joyName"></div>
+</div>
+<button id="surprise" aria-label="Unwrap your present">
+<svg viewBox="0 0 180 168" aria-hidden="true">
+<ellipse cx="90" cy="151" rx="72" ry="9" fill="#13245644"/>
+<g id="boxBase"><rect x="24" y="61" width="132" height="89" rx="9" fill="#c7193d"/><path d="M35 82v57" stroke="#ec344b" stroke-width="9" stroke-linecap="round"/><path d="M78 70h24v80H78" fill="#ffcd48"/></g>
+<g id="boxLid"><path d="M88 50Q21 39 45 15Q65 0 90 48Q118 0 137 15Q159 40 92 50" fill="none" stroke="#ffdc59" stroke-width="12" stroke-linejoin="round"/>
+<rect x="15" y="45" width="150" height="33" rx="7" fill="#fb4053"/><path d="M76 45h28v33H76" fill="#ffe272"/></g>
+<g id="globe">
+<circle cx="90" cy="77" r="68" fill="#388bca" stroke="#e3fbff" stroke-width="5"/>
+<path d="M34 112Q81 93 146 112Q88 174 34 112" fill="#e1f5ff"/>
+<path d="M42 49Q47 34 67 27" fill="none" stroke="#ffffffaa" stroke-width="7" stroke-linecap="round"/>
+<path d="M66 92L42 72M110 95L139 70" stroke="#613731" stroke-width="5"/>
+<circle cx="90" cy="98" r="31" fill="#f4ffff"/><circle cx="90" cy="58" r="23" fill="white"/>
+<path d="M70 75h39M103 78l5 21" stroke="#f53047" stroke-width="10" stroke-linecap="round"/>
+<path d="M64 42h52M75 41V22H105V41" stroke="#172e50" stroke-width="6" fill="#172e50"/>
+<path d="M75 34h30" stroke="#f9c248" stroke-width="6"/>
+<g fill="#152341"><circle cx="81" cy="54" r="3"/><circle cx="98" cy="54" r="3"/><circle cx="90" cy="94" r="4"/><circle cx="90" cy="109" r="4"/></g>
+<path d="M90 56L105 61 89 63" fill="#ff8627"/>
+<path d="M83 65q7 7 14 0" fill="none" stroke="#25344d" stroke-width="2"/>
+<path d="M43 129H137L147 155H33Z" fill="#b21e39" stroke="#ffd14b" stroke-width="5"/>
+<g id="glitter"></g></g>
+</svg>
+<span id="giftHint">Tap to unwrap!</span>
+</button>
+<div id="morningControls"><button id="musicJoy">♫ Music</button><button id="again">↻ Replay</button><button id="goHome" class="red">Done</button></div>
+</dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), main=document.querySelector('main');
@@ -265,8 +400,9 @@ function tick(now=new Date()){
   const t=Math.max(0,Math.ceil((goal-now)/1000));
   if(document.querySelector('h1').textContent.startsWith('Merry')!==today)document.querySelector('h1').innerHTML=today?'Merry <em>Christmas!</em>':'Christmas <em>Countdown</em>';
   document.querySelectorAll('b').forEach((el,i)=>el.textContent=String([Math.floor(t/86400),Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60][i]).padStart(2,'0'));
+  checkChristmas(now);
 }
-tick();setInterval(tick,1000);
+
 const colors=['#ff475d','#ffda46','#40f8b9','#61cbff','#ff89cc'];
 $('ornaments').innerHTML=[[158,113],[123,148],[188,153],[155,188],[101,217],[202,206],[145,237],[232,235],[89,302],[125,275],[176,311],[211,279],[247,313],[136,323]].map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="10" fill="'+colors[i%5]+'" stroke="#fff7" stroke-width="2"/>').join('');
 let audio,bus,loop,step=0,lit=true;
@@ -799,6 +935,138 @@ $('cancelProfile').onclick=()=>{
   else showProfiles('menu');
 };
 profiles.oncancel=e=>{e.preventDefault();$('cancelProfile').click()};
+// Christmas follows the device's calendar. A preview never marks the real show as seen.
+const morning=$('morning'),spark=$('sparks').getContext('2d');
+let seenDay='',showFrame=0,musicTimer=0,joyStep=0,wasPlaying=false,wasLit=true;
+let particles=[],gifts=[],lastBurst=0,nextGift=0,lastTime=0;
+function checkChristmas(now){
+  const christmas=now.getMonth()===11&&now.getDate()===25;
+  const year=now.getFullYear();
+  if(!christmas){
+    seenDay='';
+    if(morning.open&&morning.dataset.preview==='false')endShow();
+    return;
+  }
+  if(seenDay===year||document.hidden||!family.started||playing||roll||
+    !$('studio').hidden||document.querySelector('dialog[open]'))return;
+  seenDay=year;
+  startShow(false);
+}
+function burst(x,y){
+  if(reduced)return;
+  const color=colors[Math.floor(Math.random()*colors.length)];
+  for(let i=0;i<40;i++){
+    const a=Math.PI*2*i/40,speed=(.085+Math.random()*.12)*Math.min(W,H);
+    particles.push({x,y,vx:speed*Math.cos(a),vy:speed*Math.sin(a),life:1,color:i%4?color:'#fff0aa'});
+  }
+}
+function showSky(time){
+  if(!morning.open||reduced)return;
+  if(time-lastTime<31){showFrame=requestAnimationFrame(showSky);return}
+  const dt=Math.min(.05,(time-lastTime)/1000);
+  lastTime=time;
+  const scale=Math.min(devicePixelRatio,1.5);
+  const c=spark.canvas;
+  if(c.width!==Math.round(W*scale)||c.height!==Math.round(H*scale)){
+    c.width=Math.round(W*scale);c.height=Math.round(H*scale);spark.setTransform(scale,0,0,scale,0,0);
+  }
+  spark.clearRect(0,0,W,H);
+  if(time-lastBurst>1200){
+    burst((Math.random()<.5?.16:.84)*W,(.15+Math.random()*.33)*H);lastBurst=time;
+  }
+  if(time>nextGift){
+    const side=Math.random()<.5;
+    gifts.push({x:(side?.08+Math.random()*.23:.7+Math.random()*.22)*W,y:-25,
+      speed:H*(.14+Math.random()*.09),angle:Math.random()*6,color:colors[Math.floor(Math.random()*5)]});
+    nextGift=time+850;
+  }
+  for(const p of particles){
+    const x=p.x,y=p.y;
+    p.vy+=dt*H*.14;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*.68;
+    spark.globalAlpha=Math.max(0,p.life);
+    line(spark,x,y,p.x,p.y,2.6,p.color);
+  }
+  particles=particles.filter(p=>p.life>0);spark.globalAlpha=1;
+  for(const g of gifts){
+    g.y+=g.speed*dt;g.angle+=dt*2;
+    spark.save();spark.translate(g.x+Math.sin(g.angle)*12,g.y);spark.rotate(.32*Math.sin(g.angle));
+    spark.fillStyle=g.color;spark.fillRect(-9,-8,18,16);
+    spark.fillStyle='#ffe988';spark.fillRect(-2,-8,4,16);spark.fillRect(-10,-6,20,3);
+    spark.restore();
+  }
+  gifts=gifts.filter(g=>g.y<H+22);
+  showFrame=requestAnimationFrame(showSky);
+}
+// Bell arrangement of We Wish You a Merry Christmas.
+const carol=[0,3,3,4,3,2,1,1,1,4,4,5,4,3,2,0,0,5,5,6,5,4,3,1,0,0,1,4,2,3,-1,-1];
+function setCarol(on){
+  clearInterval(musicTimer);musicTimer=0;
+  if(bus)bus.gain.value=on?1:0;
+  if(on){
+    const playNote=()=>{
+      const n=carol[joyStep++%carol.length];
+      if(n>=0)tone(n,.65,true);
+    };
+    playNote();musicTimer=setInterval(playNote,265);
+  }
+  $('musicJoy').textContent=on?'Ⅱ Pause':'♫ Music';
+  $('musicJoy').setAttribute('aria-pressed',on);
+}
+function shakeGlobe(){
+  if(!reduced){
+    $('globe').animate([{transform:'translateY(0)'},{transform:'translateY(-14px)'},{transform:'translateY(0)'}],{duration:470});
+    burst(W/2,H*.59);
+    $('glitter').getAnimations({subtree:true}).forEach(a=>{a.playbackRate=3});
+  }
+  jingle();nativeApp?.postMessage('snowman');
+}
+$('glitter').innerHTML=Array.from({length:26},(_,i)=>
+  '<circle cx="'+(45+Math.random()*90)+'" cy="'+(42+Math.random()*59)+'" r="2" style="animation-delay:-'+i*.18+'s"/>').join('');
+$('surprise').onclick=()=>{
+  $('surprise').classList.add('opened');
+  $('surprise').setAttribute('aria-label','Shake the snow globe');
+  $('giftHint').textContent='Tap to shake!';
+  shakeGlobe();
+};
+function replayShow(){
+  $('surprise').classList.remove('opened');
+  $('surprise').setAttribute('aria-label','Unwrap your present');
+  $('giftHint').textContent='Tap to unwrap!';
+  $('sleigh').getAnimations().forEach(a=>a.currentTime=0);
+  joyStep=0;particles=[];gifts=[];lastBurst=-1500;nextGift=0;
+}
+function startShow(preview){
+  if(morning.open)return;
+  wasPlaying=!!loop;wasLit=lit;
+  if(loop)$('music').click();
+  if(!lit)toggle();
+  $('joyName').textContent=current().name?current().name+'!':'';
+  $('joyName').style.fontSize=current().name.length>12?'min(4.5vw,4svh)':'';
+  $('christmasTitle').textContent=current().name?'Merry Christmas,':'Merry Christmas!';
+  Array.from($('ornaments').children).forEach((orn,i)=>orn.style.setProperty('--delay',(-i*.13)+'s'));
+  morning.dataset.preview=String(preview);
+  main.classList.add('celebrating');
+  morning.showModal();replayShow();
+  if(!reduced)showFrame=requestAnimationFrame(showSky);
+  setCarol(preview||wasPlaying);
+  $('goHome').focus({preventScroll:true});
+}
+function endShow(){
+  if(!morning.open)return;
+  cancelAnimationFrame(showFrame);setCarol(false);
+  morning.close();main.classList.remove('celebrating');
+  if(!wasLit)toggle();
+  if(wasPlaying&&!document.hidden)$('music').click();
+}
+$('again').onclick=replayShow;
+$('goHome').onclick=endShow;
+$('musicJoy').onclick=()=>setCarol(!musicTimer);
+morning.oncancel=e=>{e.preventDefault();endShow()};
+$('previewJoy').onclick=()=>{profiles.close();startShow(true)};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&morning.open){setCarol(false);wasPlaying=false}
+});
+
 picks=current().tree;wishes=current().wishes;
 resize();
 if(family.started)activate(family.active);
@@ -806,4 +1074,5 @@ else{
   updatePalette();selectToy(0);drawTree();showProfiles('welcome');
 }
 window.addEventListener('resize',()=>{if(main.clientWidth!==W||main.clientHeight!==H)resize()});requestAnimationFrame(frame);
+tick();setInterval(tick,1000);
 </script></html>
