@@ -22,7 +22,8 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(version);
     try {
       const response = await fetch(req);
-      if (response.ok && !response.redirected) {
+      if (!response.ok) return (await cache.match(key)) || response;
+      if (!response.redirected) {
         try { await cache.put(key, response.clone()); } catch {}
       }
       return response;
