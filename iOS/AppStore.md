@@ -15,9 +15,10 @@ Version 1.0 build 1 was uploaded through Xcode Organizer and tested through Test
 | Bundle ID | dev.williambritton.snowbells |
 | Proposed SKU (verify in App Store Connect) | SNOWBELLS-IOS-001 |
 | Category | Entertainment |
+| Marketing URL | https://snowbells.williambritton.dev/ |
 | Support URL | https://williambrittonjr.com/support/ |
 | TestFlight feedback email | help@williambrittonjr.com |
-| Privacy policy URL | https://zara.williambritton.dev/privacy.html |
+| Privacy policy URL | https://snowbells.williambritton.dev/privacy.html |
 
 ## Promotional text
 

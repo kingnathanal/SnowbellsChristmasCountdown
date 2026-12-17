@@ -1,6 +1,6 @@
 # Snowbells
 
-[Christmas Countdown](https://zara.williambritton.dev/) runs as an installable website and an offline iPhone and iPad app. Players can decorate a tree, draw in snow, roll snowmen, play music, save wishes and preview Santa's Christmas morning flyby. Call Santa shows a pretend message with a chime.
+[Christmas Countdown](https://snowbells.williambritton.dev/) runs as an installable website and an offline iPhone and iPad app. Players can decorate a tree, draw in snow, roll snowmen, play music, save wishes and preview Santa's Christmas morning flyby. Call Santa shows a pretend message with a chime.
 
 ## Start here
 
