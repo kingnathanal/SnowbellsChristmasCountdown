@@ -11,6 +11,8 @@
 | Bundle ID | dev.williambritton.snowbells |
 | Suggested SKU | SNOWBELLS-IOS-001 |
 | Category | Entertainment |
+| Support URL after deployment | https://zara.williambritton.dev/support.html |
+| TestFlight feedback email | help@williambrittonjr.com |
 | Privacy policy URL after deployment | https://zara.williambritton.dev/privacy.html |
 
 ## Promotional text
