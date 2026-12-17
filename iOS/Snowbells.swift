@@ -9,7 +9,10 @@ struct SnowbellsApp: App {
         WindowGroup {
             ZStack {
                 Color(red: 9/255, green: 25/255, blue: 65/255).ignoresSafeArea()
-                ChristmasScene()
+                GeometryReader { geometry in
+                    ChristmasScene(insets: geometry.safeAreaInsets)
+                        .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
+                }
             }
             .preferredColorScheme(.dark)
         }
@@ -17,7 +20,27 @@ struct SnowbellsApp: App {
 }
 
 struct ChristmasScene: UIViewRepresentable {
+    let insets: EdgeInsets
+
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+        // Let the canvas fill the web view while keeping controls inside
+        // SwiftUI's original safe bounds, including after window resizing.
+        private var margins = ""
+        @MainActor func updateMargins(_ insets: EdgeInsets, in view: WKWebView) {
+            let side = max(insets.leading, insets.trailing)
+            let next = """
+            document.documentElement.style.setProperty('--app-side', '\(side)px');
+            document.documentElement.style.setProperty('--app-bottom', '\(insets.bottom)px');
+            """
+            guard next != margins else { return }
+            margins = next
+            if !view.isLoading { view.evaluateJavaScript(next, completionHandler: nil) }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            webView.evaluateJavaScript(margins, completionHandler: nil)
+        }
+
         private let bells = BellAudio()
         @MainActor func attachAudio(to view: WKWebView) { bells.view = view }
 
@@ -68,7 +91,9 @@ struct ChristmasScene: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        context.coordinator.updateMargins(insets, in: view)
+    }
 }
 
 // Keep the web page in charge of musical timing. Render the notes locally so
