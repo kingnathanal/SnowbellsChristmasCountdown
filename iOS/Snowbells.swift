@@ -74,6 +74,10 @@ struct ChristmasScene: UIViewRepresentable {
 // Keep the web page in charge of musical timing. Render the notes locally so
 // iOS can manage Silent Mode without depending on WebKit's audio context.
 private final class BellAudio: NSObject {
+    // Serialize engine lifecycle, buffers and playback. Never wait for the
+    // audio session from WebKit's main-thread message handler.
+    private let audioQueue = DispatchQueue(label: "dev.williambritton.snowbells.audio",
+                                           qos: .userInitiated)
     private let session = AVAudioSession.sharedInstance()
     private var engine: AVAudioEngine?
     private var voices: [AVAudioPlayerNode] = []
@@ -93,11 +97,11 @@ private final class BellAudio: NSObject {
     }
 
     @objc private func reset() {
-        DispatchQueue.main.async { [weak self] in self?.discardEngine() }
+        audioQueue.async { [weak self] in self?.discardEngine() }
     }
 
     @objc private func becameActive() {
-        DispatchQueue.main.async { [weak self] in
+        audioQueue.async { [weak self] in
             self?.interrupted = false
             self?.discardEngine()
         }
@@ -105,7 +109,7 @@ private final class BellAudio: NSObject {
 
     @objc private func interruption(_ note: Notification) {
         guard let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
-        DispatchQueue.main.async { [weak self] in
+        audioQueue.async { [weak self] in
             self?.interrupted = value == AVAudioSession.InterruptionType.began.rawValue
             self?.discardEngine()
         }
@@ -115,21 +119,23 @@ private final class BellAudio: NSObject {
         guard let value = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               let reason = AVAudioSession.RouteChangeReason(rawValue: value),
               reason == .oldDeviceUnavailable || reason == .newDeviceAvailable else { return }
-        DispatchQueue.main.async { [weak self] in
-            self?.discardEngine()
-            if reason == .oldDeviceUnavailable {
+        reset()
+        if reason == .oldDeviceUnavailable {
+            DispatchQueue.main.async { [weak self] in
                 self?.view?.evaluateJavaScript("window.dispatchEvent(new Event('snowbells-disconnect'))", completionHandler: nil)
             }
         }
     }
 
     private func discardEngine() {
+        dispatchPrecondition(condition: .onQueue(audioQueue))
         engine?.stop()
         voices.removeAll()
         engine = nil
     }
 
     private func start() throws {
+        dispatchPrecondition(condition: .onQueue(audioQueue))
         // Activate lazily on the next note after Control Center or a route change.
         if session.category != .ambient { try session.setCategory(.ambient) }
         try session.setActive(true)
@@ -167,9 +173,17 @@ private final class BellAudio: NSObject {
         return buffer
     }
 
+    @MainActor
     func play(_ pitch: Int, music: Bool) {
-        guard pitches.indices.contains(pitch), !interrupted,
-              UIApplication.shared.applicationState == .active else { return }
+        guard UIApplication.shared.applicationState == .active else { return }
+        audioQueue.async { [weak self] in
+            self?.playOnAudioQueue(pitch, music: music)
+        }
+    }
+
+    private func playOnAudioQueue(_ pitch: Int, music: Bool) {
+        dispatchPrecondition(condition: .onQueue(audioQueue))
+        guard pitches.indices.contains(pitch), !interrupted else { return }
         do {
             if engine?.isRunning != true {
                 discardEngine()
