@@ -80,7 +80,7 @@ The first phone set failed because the large PNGs went into the medium slot. The
 
 Use a fictional player such as Holly. Tap the greeting → Preview Christmas morning to capture Santa without changing the clock. Wait for each capture to finish before advancing. Inspect the status bar, bottom controls and animation timing for every device.
 
-The [1.0 simulator harness](https://github.com/kingnathanal/ZarasChristmasCountdown/tree/c860eeb3c8868c37b1d78032104c2394910ea2cc) contains the workflow, capture.sh and scenes.js. It runs on Mac runners and modifies the checked-out Swift and HTML files during the run. For future releases, copy the harness onto a disposable branch from the intended release commit, update its branch filter and device selection, and review selectors against the current app. Download the artifacts after both jobs succeed. Archive the shipping app from a clean release checkout. Never distribute the instrumented capture build.
+The [1.0 simulator harness](https://github.com/kingnathanal/SnowbellsChristmasCountdown/tree/c860eeb3c8868c37b1d78032104c2394910ea2cc) contains the workflow, capture.sh and scenes.js. It runs on Mac runners and modifies the checked-out Swift and HTML files during the run. For future releases, copy the harness onto a disposable branch from the intended release commit, update its branch filter and device selection, and review selectors against the current app. Download the artifacts after both jobs succeed. Archive the shipping app from a clean release checkout. Never distribute the instrumented capture build.
 
 ## Release checklist for updates and new apps
 
